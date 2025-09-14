@@ -1,10 +1,179 @@
 <!DOCTYPE html>
-<html>
+<html lang="vi">
 <head>
-  <title>Website của tôi</title>
+  <meta charset="UTF-8">
+  <title>Cờ Caro Lomp</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; background: #f9f9f9; }
+    h1 { color: #333; }
+    .mode-select button { margin: 5px; padding: 10px 15px; font-size: 16px; cursor: pointer; }
+    #board { display: grid; grid-template-columns: repeat(3, 80px); grid-gap: 3px; margin: 20px auto; width: max-content; }
+    .cell {
+      width: 80px; height: 80px; border: 1px solid #ccc;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 32px; cursor: pointer; background: #fff;
+    }
+    .cell:hover { background: #f0f0f0; }
+    #status { margin-top: 15px; font-size: 18px; font-weight: bold; }
+    button.reset { margin-top: 10px; padding: 8px 15px; font-size: 16px; }
+  </style>
 </head>
 <body>
-  <h1>Chào mừng đến với website GitHub Pages!</h1>
-  <p>Website này được tạo miễn phí bằng GitHub Pages.</p>
+  <h1>️ Cờ Caro</h1>
+  <div class="mode-select">
+    <button onclick="setMode('player')">👥 2 Người</button>
+    <button onclick="setMode('easy')">🤖 Bot dễ</button>
+    <button onclick="setMode('medium')">🤖 Bot trung bình</button>
+    <button onclick="setMode('hard')">🤖 Bot khó</button>
+  </div>
+  <div id="board"></div>
+  <div id="status">Chọn chế độ để bắt đầu!</div>
+  <button class="reset" onclick="resetBoard()">🔄 Ván mới</button>
+
+  <script>
+    const size = 3;
+    let cells = Array(size*size).fill("");
+    let currentPlayer = "X";
+    let gameOver = false;
+    let mode = "player";
+
+    const board = document.getElementById("board");
+    const status = document.getElementById("status");
+
+    function createBoard(){
+      board.innerHTML = "";
+      for(let i=0;i<size*size;i++){
+        const cell = document.createElement("div");
+        cell.className = "cell";
+        cell.dataset.index = i;
+        cell.onclick = ()=>makeMove(i);
+        board.appendChild(cell);
+      }
+    }
+
+    function resetBoard(){
+      cells = Array(size*size).fill("");
+      currentPlayer = "X";
+      gameOver = false;
+      renderBoard();
+      status.textContent = "Lượt của X";
+    }
+
+    function setMode(m){
+      mode = m;
+      resetBoard();
+      status.textContent = (m==="player"?"Chế độ 2 Người":"Bạn đang chơi với "+m+" bot");
+    }
+
+    function renderBoard(){
+      const divs = document.querySelectorAll(".cell");
+      divs.forEach((c,i)=> c.textContent = cells[i]);
+    }
+
+    function makeMove(i){
+      if(gameOver || cells[i] !== "") return;
+      cells[i] = currentPlayer;
+      renderBoard();
+      if(checkWin(currentPlayer)){
+        status.textContent = currentPlayer + " thắng!";
+        gameOver = true;
+        return;
+      }
+      if(cells.every(c=>c!="")){
+        status.textContent = "Hòa!";
+        gameOver = true;
+        return;
+      }
+      currentPlayer = (currentPlayer === "X"?"O":"X");
+      status.textContent = "Lượt của " + currentPlayer;
+
+      if(!gameOver && mode !== "player" && currentPlayer === "O"){
+        setTimeout(botMove, 400);
+      }
+    }
+
+    function checkWin(p){
+      const wins = [
+        [0,1,2],[3,4,5],[6,7,8],
+        [0,3,6],[1,4,7],[2,5,8],
+        [0,4,8],[2,4,6]
+      ];
+      return wins.some(combo => combo.every(i => cells[i]===p));
+    }
+
+    // BOT
+    function botMove(){
+      if(mode==="easy") easyBot();
+      else if(mode==="medium") mediumBot();
+      else if(mode==="hard") hardBot();
+    }
+
+    function easyBot(){
+      let empty = cells.map((v,i)=> v===""?i:null).filter(v=>v!==null);
+      let move = empty[Math.floor(Math.random()*empty.length)];
+      makeMove(move);
+    }
+
+    function mediumBot(){
+      let move = findWinningMove("O") || findWinningMove("X");
+      if(move===null) easyBot(); else makeMove(move);
+    }
+
+    function findWinningMove(player){
+      for(let i=0;i<cells.length;i++){
+        if(cells[i]===""){
+          cells[i]=player;
+          if(checkWin(player)){ cells[i]=""; return i; }
+          cells[i]="";
+        }
+      }
+      return null;
+    }
+
+    function hardBot(){
+      let bestScore=-Infinity, move;
+      for(let i=0;i<cells.length;i++){
+        if(cells[i]===""){
+          cells[i]="O";
+          let score = minimax(cells,0,false);
+          cells[i]="";
+          if(score>bestScore){ bestScore=score; move=i; }
+        }
+      }
+      makeMove(move);
+    }
+
+    function minimax(board,depth,isMax){
+      if(checkWin("O")) return 10-depth;
+      if(checkWin("X")) return depth-10;
+      if(board.every(c=>c!="")) return 0;
+
+      if(isMax){
+        let maxEval=-Infinity;
+        for(let i=0;i<board.length;i++){
+          if(board[i]===""){
+            board[i]="O";
+            let eval=minimax(board,depth+1,false);
+            board[i]="";
+            maxEval=Math.max(maxEval,eval);
+          }
+        }
+        return maxEval;
+      }else{
+        let minEval=Infinity;
+        for(let i=0;i<board.length;i++){
+          if(board[i]===""){
+            board[i]="X";
+            let eval=minimax(board,depth+1,true);
+            board[i]="";
+            minEval=Math.min(minEval,eval);
+          }
+        }
+        return minEval;
+      }
+    }
+
+    createBoard();
+  </script>
 </body>
 </html>
